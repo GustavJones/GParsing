@@ -1,6 +1,6 @@
 #pragma once
 #include "GParsing/HTML/HTMLElement.hpp"
-#include "GParsing/Core/Compare.hpp"
+#include "HTMLWhitespace.hpp"
 #include <string>
 
 namespace GParsing {
@@ -21,7 +21,7 @@ namespace GParsing {
 		
 		template <typename CharT>
 		void Parse(const GParsing::HTMLToken<CharT>& _element) {
-			if (_element.Type() != HTMLTokenType::DOCTYPE)
+			if (_element.Type() != HTMLTokenType::Doctype)
 			{
 				throw std::runtime_error("Not a doctype token");
 			}
@@ -33,18 +33,16 @@ namespace GParsing {
 			State state = State::Root;
 			size_t index = 0;
 
-			while (index < _element.Size())
+			while (index < _element.Value().Length())
 			{
-				const char c = _element.GetCharacter(index);
-
 				switch (state)
 				{
 				case GParsing::HTMLDoctype::State::Root:
-					if (IsWhitespace(c))
+					if (HTMLIsWhitespace(index, _element.Value()))
 					{
 						state = State::Publicity;
 
-						while (index < _element.Size() && IsWhitespace(_element.GetCharacter(index)))
+						while (index < _element.Value().Length() && HTMLIsWhitespace(index, _element.Value()))
 						{
 							index++;
 						}
@@ -55,16 +53,16 @@ namespace GParsing {
 					}
 					else
 					{
-						root += c;
+						root += _element.Value()[index];
 					}
 
 					break;
 				case GParsing::HTMLDoctype::State::Publicity:
-					if (IsWhitespace(c))
+					if (HTMLIsWhitespace(index, _element.Value()))
 					{
 						state = State::Declaration;
 
-						while (index < _element.Size() && IsWhitespace(_element.GetCharacter(index)))
+						while (index < _element.Value().Length() && HTMLIsWhitespace(index, _element.Value()))
 						{
 							index++;
 						}
@@ -75,17 +73,17 @@ namespace GParsing {
 					}
 					else
 					{
-						publicity += c;
+						publicity += _element.Value()[index];
 					}
 
 					break;
 				case GParsing::HTMLDoctype::State::Declaration:
-					if (IsWhitespace(c))
+					if (HTMLIsWhitespace(index, _element.Value()))
 					{
 						break;
 					}
 
-					declaration += c;
+					declaration += _element.Value()[index];
 					break;
 				}
 

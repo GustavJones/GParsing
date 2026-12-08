@@ -1,24 +1,24 @@
 #pragma once
-#include "GParsing/HTTP/HTTPString.hpp"
+#include "GParsing/Core/Strings.hpp"
 #include <vector>
 
 namespace GParsing {
 	template<typename CharT>
 	class HTTPHeader {
 	private:
-		HTTPString<CharT> m_tag;
-		HTTPString<CharT> m_value;
+		GParsing::String<CharT> m_tag;
+		GParsing::String<CharT> m_value;
 	public:
 		HTTPHeader() = default;
-		HTTPHeader(const HTTPString<CharT> &_tag, const HTTPString<CharT> &_value): m_tag(_tag), m_value(_value) {}
+		HTTPHeader(const GParsing::String<CharT> &_tag, const GParsing::String<CharT> &_value): m_tag(_tag), m_value(_value) {}
 
 		bool IsEmpty() { return m_tag.empty(); }
 
-		const HTTPString<CharT> &GetTag() const { return m_tag; }
-		const HTTPString<CharT> &GetValue() const { return m_value; }
+		const GParsing::String<CharT> &GetTag() const { return m_tag; }
+		const GParsing::String<CharT> &GetValue() const { return m_value; }
 
-		void SetTag(const HTTPString<CharT> &_tag) { m_tag = _tag; }
-		void SetValue(const HTTPString<CharT> &_value) { m_value = _value; }
+		void SetTag(const GParsing::String<CharT> &_tag) { m_tag = _tag; }
+		void SetValue(const GParsing::String<CharT> &_value) { m_value = _value; }
 	};
 
 	template<typename CharT>

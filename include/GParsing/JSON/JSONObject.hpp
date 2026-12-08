@@ -1,5 +1,4 @@
 #pragma once
-#include "GParsing/Core/Buffers.hpp"
 #include "GParsing/JSON/JSONWhitespace.hpp"
 #include "GParsing/JSON/JSONElement.hpp"
 #include "GParsing/JSON/JSONValue.hpp"
@@ -31,48 +30,43 @@ namespace GParsing {
 			return new JSONObject(*this);
 		}
 
-		bool Parse(const CharT* const _buffer, const size_t _bufferLen) override {
+		bool Parse(const GParsing::String<CharT> &_buffer) override {
 			size_t objectScopeCount = 0;
 			size_t arrayScopeCount = 0;
       bool inStringScope = false;
 			State state;
 			m_members.clear();
 
-			std::vector<CharT> buffer(_bufferLen);
-			std::vector<CharT> tempBuffer;
+			GParsing::String<CharT> buffer = _buffer;
+			GParsing::String<CharT> tempBuffer;
 			std::pair<JSONString<CharT>, JSONValue<CharT>> member;
 			state = State::NORMAL;
 			size_t index = 0;
 
-			for (size_t i = 0; i < _bufferLen; i++)
-			{
-				buffer[i] = _buffer[i];
-			}
-
-			RemoveCharacterPadding(buffer, {
+			buffer.Trim({
 				static_cast<CharT>(JSONWhitespace::SPACE),
 				static_cast<CharT>(JSONWhitespace::LINEFEED),
 				static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 				static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-				});
+			});
 
-			if (buffer.size() <= 0)
+			if (buffer.Length() <= 0)
 			{
 				m_members.clear();
 				return false;
 			}
-			else if (buffer[0] != '{' || buffer[buffer.size() - 1] != '}')
+			else if (buffer[0] != '{' || buffer[buffer.Length() - 1] != '}')
 			{
 				m_members.clear();
 				return false;
 			}
 			else
 			{
-				buffer.erase(buffer.begin(), buffer.begin() + 1);
-				buffer.erase(buffer.end() - 1, buffer.end());
+				buffer.Erase(0, 1);
+				buffer.Erase(buffer.Length() - 1, 1);
 			}
 
-			while (index < buffer.size())
+			while (index < buffer.Length())
 			{
         auto &c = buffer[index];
 				switch (state)
@@ -99,7 +93,7 @@ namespace GParsing {
 					}
 					default:
 						state = State::KEY;
-						tempBuffer.push_back(c);
+						tempBuffer.Append(c);
 						break;
 					}
 
@@ -118,12 +112,12 @@ namespace GParsing {
 							m_members.clear();
 							return false;
 						}
-						tempBuffer.clear();
+						tempBuffer.Resize(0);
 
 						break;
 					}
 					default:
-						tempBuffer.push_back(c);
+						tempBuffer.Append(c);
 						break;
 					}
 
@@ -137,7 +131,7 @@ namespace GParsing {
 					{
 						if (objectScopeCount > 0 || arrayScopeCount > 0 || inStringScope)
 						{
-							tempBuffer.push_back(c);
+							tempBuffer.Append(c);
 							break;
 						}
 
@@ -147,7 +141,7 @@ namespace GParsing {
 							m_members.clear();
 							return false;
 						}
-						tempBuffer.clear();
+						tempBuffer.Resize(0);
 
 						m_members.push_back(member);
 
@@ -159,9 +153,9 @@ namespace GParsing {
           {
             if (inStringScope) {
               inStringScope = false;
-              tempBuffer.push_back(c);
+              tempBuffer.Append(c);
 
-              if (index == buffer.size() - 1)
+              if (index == buffer.Length() - 1)
               {
                 if (objectScopeCount > 0 || arrayScopeCount > 0)
                 {
@@ -175,15 +169,15 @@ namespace GParsing {
                   m_members.clear();
                   return false;
                 }
-                tempBuffer.clear();
+                tempBuffer.Resize(0);
 
                 m_members.push_back(member);
               }
             } else {
               inStringScope = true;
-              tempBuffer.push_back(c);
+              tempBuffer.Append(c);
 
-              if (index == buffer.size() - 1)
+              if (index == buffer.Length() - 1)
               {
                 if (objectScopeCount > 0 || arrayScopeCount > 0)
                 {
@@ -197,7 +191,7 @@ namespace GParsing {
                   m_members.clear();
                   return false;
                 }
-                tempBuffer.clear();
+                tempBuffer.Resize(0);
 
                 m_members.push_back(member);
               }
@@ -207,13 +201,13 @@ namespace GParsing {
 					case '{':
 					{
 						objectScopeCount++;
-						tempBuffer.push_back(c);
+						tempBuffer.Append(c);
 						break;
 					}
 					case '[':
 					{
 						arrayScopeCount++;
-						tempBuffer.push_back(c);
+						tempBuffer.Append(c);
 						break;
 					}
 					case '}':
@@ -221,7 +215,7 @@ namespace GParsing {
 						if (objectScopeCount > 0)
 						{
 							objectScopeCount--;
-							tempBuffer.push_back(c);
+							tempBuffer.Append(c);
 						}
 						else
 						{
@@ -236,7 +230,7 @@ namespace GParsing {
 						if (arrayScopeCount > 0)
 						{
 							arrayScopeCount--;
-							tempBuffer.push_back(c);
+							tempBuffer.Append(c);
 						}
 						else
 						{
@@ -247,9 +241,9 @@ namespace GParsing {
 						break;
 					}
 					default:
-						tempBuffer.push_back(c);
+						tempBuffer.Append(c);
 
-						if (index == buffer.size() - 1)
+						if (index == buffer.Length() - 1)
 						{
 							if (objectScopeCount > 0 || arrayScopeCount > 0)
 							{
@@ -263,7 +257,7 @@ namespace GParsing {
 								m_members.clear();
 								return false;
 							}
-							tempBuffer.clear();
+							tempBuffer.Resize(0);
 
 							m_members.push_back(member);
 						}
@@ -278,10 +272,6 @@ namespace GParsing {
 			}
 
 			return true;
-		}
-
-		bool Parse(const std::vector<CharT>& _buffer) override {
-			return Parse(_buffer.data(), _buffer.size());
 		}
 
 		bool Parse(const std::string &_filePath) {
@@ -304,42 +294,41 @@ namespace GParsing {
 			}
 		}
 
-		bool Serialize(std::vector<CharT>& _buffer) override {
-			std::vector<CharT> tempBuffer;
+		bool Serialize(GParsing::String<CharT>& _buffer) override {
+			GParsing::String<CharT> tempBuffer;
 
-			_buffer.clear();
-			_buffer.push_back('{');
+			_buffer.Resize(0);
+			_buffer.Append('{');
 
 			for (size_t i = 0; i < m_members.size(); i++)
 			{
-				_buffer.push_back(' ');
+				_buffer.Append(' ');
 				if (!m_members[i].first.Serialize(tempBuffer))
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 
-				_buffer.insert(_buffer.end(), tempBuffer.begin(), tempBuffer.end());
-
-				_buffer.push_back(':');
-				_buffer.push_back(' ');
+				_buffer.Append(tempBuffer);
+				_buffer.Append(':');
+				_buffer.Append(' ');
 
 				if (!m_members[i].second.Serialize(tempBuffer))
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 
-				_buffer.insert(_buffer.end(), tempBuffer.begin(), tempBuffer.end());
+				_buffer.Append(tempBuffer);
 
 				if (i < m_members.size() - 1)
 				{
-					_buffer.push_back(',');
+					_buffer.Append(',');
 				}
 			}
 
-			_buffer.push_back(' ');
-			_buffer.push_back('}');
+			_buffer.Append(' ');
+			_buffer.Append('}');
 
 			return true;
 		}

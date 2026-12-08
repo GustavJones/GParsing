@@ -73,16 +73,10 @@ namespace GParsing {
 
 		~JSONValue() { delete m_element; };
 
-		bool Parse(const CharT* const _buffer, const size_t _bufferLen) {
-			std::vector<CharT> buffer;
+		bool Parse(const GParsing::String<CharT> &_buffer) {
+			GParsing::String<CharT> buffer = _buffer;
 
-			buffer.resize(_bufferLen);
-			for (size_t i = 0; i < _bufferLen; i++)
-			{
-				buffer[i] = _buffer[i];
-			}
-
-			RemoveCharacterPadding(buffer, {
+			buffer.Trim({
 				static_cast<CharT>(JSONWhitespace::SPACE),
 				static_cast<CharT>(JSONWhitespace::LINEFEED),
 				static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
@@ -133,16 +127,12 @@ namespace GParsing {
 			return true;
 		}
 
-		bool Parse(const std::vector<CharT>& _buffer) {
-			return Parse(_buffer.data(), _buffer.size());
-		}
-
-		bool Serialize(std::vector<CharT>& _buffer) {
+		bool Serialize(GParsing::String<CharT>& _buffer) {
 			switch (m_type)
 			{
 			case GParsing::JSONValue<CharT>::Type::UNKNOWN:
 			{
-				_buffer.clear();
+				_buffer.Resize(0);
 				return false;
 				break;
 			}
@@ -152,14 +142,14 @@ namespace GParsing {
 
 				if (!element)
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 				else
 				{
 					if (!element->Serialize(_buffer))
 					{
-						_buffer.clear();
+						_buffer.Resize(0);
 						return false;
 					}
 				}
@@ -172,14 +162,14 @@ namespace GParsing {
 
 				if (!element)
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 				else
 				{
 					if (!element->Serialize(_buffer))
 					{
-						_buffer.clear();
+						_buffer.Resize(0);
 						return false;
 					}
 				}
@@ -192,14 +182,14 @@ namespace GParsing {
 
 				if (!element)
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 				else
 				{
 					if (!element->Serialize(_buffer))
 					{
-						_buffer.clear();
+						_buffer.Resize(0);
 						return false;
 					}
 				}
@@ -212,14 +202,14 @@ namespace GParsing {
 
 				if (!element)
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 				else
 				{
 					if (!element->Serialize(_buffer))
 					{
-						_buffer.clear();
+						_buffer.Resize(0);
 						return false;
 					}
 				}
@@ -232,14 +222,14 @@ namespace GParsing {
 
 				if (!element)
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 				else
 				{
 					if (!element->Serialize(_buffer))
 					{
-						_buffer.clear();
+						_buffer.Resize(0);
 						return false;
 					}
 				}

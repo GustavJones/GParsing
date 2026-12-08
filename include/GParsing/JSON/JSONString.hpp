@@ -8,27 +8,37 @@ namespace GParsing {
 	template <typename CharT>
 	class JSONString : public JSONElement<CharT>
 	{
+	private:
+		enum class State{
+			NORMAL,
+			TEXT,
+			ESCAPE,
+			UNICODE
+		};
+
+		GParsing::String<CharT> m_string;
+
 	public:
 		JSONString() = default;
-		JSONString(const std::vector<CharT>& _string) : m_string(_string) {}
-		JSONString(const std::string &_string) : m_string(_string.begin(), _string.end()) {}
-		JSONString(const char *_string) {
-      const std::string str = _string;
-      m_string = std::vector<CharT>(str.begin(), str.end());
-    }
+		JSONString(const GParsing::String<CharT> &_string) : m_string(_string) {} 
 
-		const std::vector<CharT> &GetString() const { return m_string; }
-		std::vector<CharT> &GetString() { return m_string; }
-		void SetString(const std::vector<CharT>&_string) { m_string = _string; }
+		// JSONString(const std::vector<CharT>& _string) : m_string(_string) {}
+		// JSONString(const std::string &_string) : m_string(_string.begin(), _string.end()) {}
+		// JSONString(const char *_string) {
+		//     const std::string str = _string;
+		//     m_string = std::vector<CharT>(str.begin(), str.end());
+		//   }
 
-		void SetString(const std::string& _string) { m_string = std::vector<CharT>(_string.begin(), _string.end()); }
+		const GParsing::String<CharT> &GetString() const { return m_string; }
+		GParsing::String<CharT> &GetString() { return m_string; }
+		void SetString(const GParsing::String<CharT>&_string) { m_string = _string; }
 
-		bool Parse(const CharT* const _buffer, const size_t _bufferLen) override {
+		bool Parse(const GParsing::String<CharT> &_buffer) override {
 			State state = State::NORMAL;
 
 			size_t index = 0;
 
-			while (index < _bufferLen)
+			while (index < _buffer.Length())
 			{
 				switch (state)
 				{
@@ -75,11 +85,11 @@ namespace GParsing {
 					}
 					case '\"':
 					{
-						index = _bufferLen;
+						index = _buffer.Length();
 						break;
 					}
 					default:
-						m_string.push_back(_buffer[index]);
+						m_string.Append(_buffer[index]);
 						break;
 					}
 
@@ -92,49 +102,49 @@ namespace GParsing {
 					case '\\':
 					{
 						state = State::TEXT;
-						m_string.push_back('\\');
+						m_string.Append('\\');
 						break;
 					}
 					case '\"':
 					{
 						state = State::TEXT;
-						m_string.push_back('\"');
+						m_string.Append('\"');
 						break;
 					}
 					case '/':
 					{
 						state = State::TEXT;
-						m_string.push_back('/');
+						m_string.Append('/');
 						break;
 					}
 					case 'b':
 					{
 						state = State::TEXT;
-						m_string.push_back('\b');
+						m_string.Append('\b');
 						break;
 					}
 					case 'f':
 					{
 						state = State::TEXT;
-						m_string.push_back('\f');
+						m_string.Append('\f');
 						break;
 					}
 					case 'n':
 					{
 						state = State::TEXT;
-						m_string.push_back('\n');
+						m_string.Append('\n');
 						break;
 					}
 					case 'r':
 					{
 						state = State::TEXT;
-						m_string.push_back('\r');
+						m_string.Append('\r');
 						break;
 					}
 					case 't':
 					{
 						state = State::TEXT;
-						m_string.push_back('\t');
+						m_string.Append('\t');
 						break;
 					}
 					case 'u':
@@ -143,7 +153,7 @@ namespace GParsing {
 						break;
 					}
 					default:
-						m_string.clear();
+						m_string.Resize(0);
 						return false;
 						break;
 					}
@@ -154,9 +164,9 @@ namespace GParsing {
 				{
 					std::string hex;
 
-					if (index > _bufferLen - 4)
+					if (index > _buffer.Length() - 4)
 					{
-						m_string.clear();
+						m_string.Resize(0);
 						return false;
 					}
 
@@ -167,11 +177,11 @@ namespace GParsing {
 
 					try
 					{
-						m_string.push_back(std::stoull(hex, nullptr, 16));
+						m_string.Append(std::stoull(hex, nullptr, 16));
 					}
 					catch (const std::exception&)
 					{
-						m_string.clear();
+						m_string.Resize(0);
 						return false;
 					}
 
@@ -188,62 +198,58 @@ namespace GParsing {
 			return true;
 		}
 
-		bool Parse(const std::vector<CharT>& _buffer) override {
-			return Parse(_buffer.data(), _buffer.size());
-		}
-
-		bool Serialize(std::vector<CharT>& _buffer) override {
+		bool Serialize(GParsing::String<CharT>& _buffer) override {
 			_buffer = m_string;
 
-			for (int64_t index = _buffer.size() - 1; index >= 0; index--)
+			for (int64_t index = _buffer.Length() - 1; index >= 0; index--)
 			{
 				switch (_buffer[index])
 				{
 				case '\"':
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\\':
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '/':
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\b':
 					_buffer[index] = 'b';
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\f':
 					_buffer[index] = 'f';
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\n':
 					_buffer[index] = 'n';
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\r':
 					_buffer[index] = 'r';
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				case '\t':
 					_buffer[index] = 't';
-					_buffer.insert(_buffer.begin() + index, '\\');
+					_buffer.Insert(index, '\\');
 					break;
 				default:
 					break;
 				}
 			}
 
-			_buffer.insert(_buffer.begin(), '\"');
-			_buffer.insert(_buffer.end(), '\"');
+			_buffer.Insert(0, '\"');
+			_buffer.Append('\"');
 			return true;
 		}
 
 		void Append(const std::vector<CharT> &_append) {
-			m_string.insert(m_string.end(), _append.begin(), _append.end());
+			m_string.Append(_append);
 		}
 
 		void Append(const CharT _append) {
-			m_string.push_back(_append);
+			m_string.Append(_append);
 		}
 
 		JSONString* Copy() const override {
@@ -266,15 +272,5 @@ namespace GParsing {
 
 			return true;
 		}
-
-	private:
-		enum class State{
-			NORMAL,
-			TEXT,
-			ESCAPE,
-			UNICODE
-		};
-
-		std::vector<CharT> m_string;
 	};
 }

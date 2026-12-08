@@ -1,8 +1,8 @@
 #pragma once
-#include "GParsing/HTTP/HTTPString.hpp"
+#include "GParsing/Core/Strings.hpp"
 
 namespace GParsing {
-	enum class HTTPWhiteSpace {
+	enum class HTTPWhitespace {
 		Space = ' ',
 		Tab = '\t'
 	};
@@ -13,15 +13,15 @@ namespace GParsing {
 	};
 
 	template<typename CharT>
-	bool HTTPIsWhitespace(const size_t _index, const HTTPString<CharT> &_buffer) noexcept {
+	bool HTTPIsWhitespace(const size_t _index, const GParsing::String<CharT> &_buffer) noexcept {
 		if (_index >= _buffer.Length())  return false;
 		switch (_buffer[_index]) {
-			case (CharT)HTTPWhiteSpace::Space:
+			case (CharT)HTTPWhitespace::Space:
 			{
 				return true;
 				break;
 			}
-			case (CharT)HTTPWhiteSpace::Tab:
+			case (CharT)HTTPWhitespace::Tab:
 			{
 				return true;
 				break;
@@ -35,22 +35,22 @@ namespace GParsing {
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetWhitespaceString() noexcept {
-		HTTPString<CharT> output;
-		output.Append((CharT)HTTPWhiteSpace::Space);
+	GParsing::String<CharT> HTTPGetWhitespaceString() noexcept {
+		GParsing::String<CharT> output;
+		output.Append((CharT)HTTPWhitespace::Space);
 		return output;
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetAllWhitespacesString() noexcept {
-		HTTPString<CharT> output;
-		output.Append((CharT)HTTPWhiteSpace::Space);
-		output.Append((CharT)HTTPWhiteSpace::Tab);
+	GParsing::String<CharT> HTTPGetAllWhitespacesString() noexcept {
+		GParsing::String<CharT> output;
+		output.Append((CharT)HTTPWhitespace::Space);
+		output.Append((CharT)HTTPWhitespace::Tab);
 		return output;
 	}
 
 	template<typename CharT>
-	bool HTTPIsNewline(const size_t _index, const HTTPString<CharT> &_buffer) noexcept {
+	bool HTTPIsNewline(const size_t _index, const GParsing::String<CharT> &_buffer) noexcept {
 		if (_index >= _buffer.Length())  return false;
 		switch (_buffer[_index]) {
 			case (CharT)HTTPNewline::LF:
@@ -72,7 +72,7 @@ namespace GParsing {
 	}
 
 	template<typename CharT>
-	size_t HTTPGetNewlineSize(const size_t _index, const HTTPString<CharT> &_buffer) noexcept {
+	size_t HTTPGetNewlineSize(const size_t _index, const GParsing::String<CharT> &_buffer) noexcept {
 		if (!HTTPIsNewline(_index, _buffer)) return 0;
 
 		switch (_buffer[_index]) {
@@ -98,16 +98,16 @@ namespace GParsing {
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetNewlineString() noexcept {
-		HTTPString<CharT> output;
+	GParsing::String<CharT> HTTPGetNewlineString() noexcept {
+		GParsing::String<CharT> output;
 		output.Append((CharT)HTTPNewline::CR);
 		output.Append((CharT)HTTPNewline::LF);
 		return output;
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetAllNewlinesString() noexcept {
-		HTTPString<CharT> output;
+	GParsing::String<CharT> HTTPGetAllNewlinesString() noexcept {
+		GParsing::String<CharT> output;
 		output.Append((CharT)HTTPNewline::CR);
 		output.Append((CharT)HTTPNewline::LF);
 		return output;

@@ -2,16 +2,18 @@
 #include "GParsing/HTML/HTMLToken.hpp"
 #include "GParsing/HTML/HTMLElement.hpp"
 #include "GParsing/HTML/HTMLDoctype.hpp"
-#include "GParsing/Core/Compare.hpp"
+#include "HTMLWhitespace.hpp"
 #include <cstddef>
 #include <cstdint>
-#include <iostream>
 #include <stdexcept>
 #include <vector>
 
 namespace GParsing {
-const std::vector<std::string> HTML_VOID_ELEMENTS = { "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr" };
-const std::vector<std::string> HTML_RAW_TEXT_PARSE_ELEMENTS = {"script", "style", "title", "textarea"};
+const static std::vector<std::string> HTML_VOID_ELEMENTS = {
+    "area",  "base", "br",   "col",   "embed",  "hr",    "img",
+    "input", "link", "meta", "param", "source", "track", "wbr"};
+const static std::vector<std::string> HTML_RAW_TEXT_PARSE_ELEMENTS = {
+    "script", "style", "title", "textarea"};
 
 template <typename CharT>
 class HTMLDocument {
@@ -20,7 +22,7 @@ private:
   HTMLElement<CharT> * m_rootElement;
 
   enum class States {
-    TextOnly,
+    RawText,
     Text,
     Tag,
     StartTag,
@@ -33,32 +35,26 @@ private:
     EndOfFile,
   };
 
-  const std::vector<HTMLToken<CharT>> _Tokenize(const CharT *const _buffer, const size_t _bufferLen, const std::vector<std::string> &_voidElements, const std::vector<std::string> &_rawTextElements) const {
+  const std::vector<HTMLToken<CharT>> _Tokenize(const GParsing::String<CharT> &_buffer, const std::vector<std::string> &_voidElements, const std::vector<std::string> &_rawTextElements) const {
     States state;
     std::vector<HTMLToken<CharT>> tokens;
     HTMLToken<CharT> token;
     size_t index = 0;
     state = States::Text;
 
-    if (_bufferLen == 0) {
-      throw std::runtime_error("Empty buffer");
-    }
+    if (_buffer.Length() == 0) { throw std::runtime_error("Empty buffer"); }
 
-    while (state != States::EndOfFile && index < _bufferLen) {
-      char c = _buffer[index];
-
+    while (state != States::EndOfFile && index < _buffer.Length()) {
       switch (state) {
       case States::Comment:
-        switch (c)
+        switch (_buffer[index])
         {
         case '>':
           if (_buffer[index - 1] == '-' && _buffer[index - 2] == '-')
           {
             state = States::Text;
             token.Type() = HTMLTokenType::Comment;
-            token.SetCharacter(token.Size() - 1, ' ');
-            token.SetCharacter(token.Size() - 2, ' ');
-            token.RemoveSurroundingSpaces();
+						token.Value().Erase(token.Value().Length() - 2, 2);
             tokens.push_back(token);
 
             token = HTMLToken<CharT>();
@@ -66,19 +62,17 @@ private:
 
           break;
         default:
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
           break;
         }
         break;
 
-      case States::TextOnly:
-        switch (c) {
+      case States::RawText:
+        switch (_buffer[index]) {
         case '<':
           if (_buffer[index + 1] != '/')
           {
-            token.IncrementSize();
-            token.SetCharacter(token.Size() - 1, c);
+						token.Value().Append(_buffer[index]);
             break;
           }
 
@@ -86,10 +80,10 @@ private:
 
           state = States::EndTag;
 
-          if (token.Size() > 0)
+          if (token.Value().Length() > 0)
           {
             token.Type() = HTMLTokenType::Text;
-            token.RemoveSurroundingSpaces();
+						token.Value().Trim();
             tokens.push_back(token);
 
             token = HTMLToken<CharT>();
@@ -98,16 +92,16 @@ private:
           break;
 
         default:
-          if (IsWhitespace(c) && token.Size() <= 0)
+          if (HTMLIsWhitespace(index, _buffer) && token.Value().Length() <= 0)
           {
             break;
           }
 
-          if (c == '\0' || index == _bufferLen - 1)
+          if (_buffer[index] == '\0' || index == _buffer.Length() - 1)
           {
             state = States::EndOfFile;
 
-            if (token.Size() > 0)
+            if (token.Value().Length() > 0)
             {
               token.Type() = HTMLTokenType::Text;
               tokens.push_back(token);
@@ -116,22 +110,21 @@ private:
             }
           }
 
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
 
           break;
         }
         break;
 
       case States::Text:
-        switch (c) {
+        switch (_buffer[index]) {
         case '<':
           state = States::Tag;
 
-          if (token.Size() > 0)
+          if (token.Value().Length() > 0)
           {
             token.Type() = HTMLTokenType::Text;
-            token.RemoveSurroundingSpaces();
+						token.Value().Trim();
             tokens.push_back(token);
 
             token = HTMLToken<CharT>();
@@ -140,16 +133,16 @@ private:
           break;
 
         default:
-          if (IsWhitespace(c) && token.Size() <= 0)
+          if (HTMLIsWhitespace(index, _buffer) && token.Value().Length() <= 0)
           {
             break;
           }
 
-          if (c == '\0' || index == _bufferLen - 1)
+          if (_buffer[index] == '\0' || index == _buffer.Length() - 1)
           {
             state = States::EndOfFile;
 
-            if (token.Size() > 0)
+            if (token.Value().Length() > 0)
             {
               token.Type() = HTMLTokenType::Text;
               tokens.push_back(token);
@@ -158,41 +151,38 @@ private:
             }
           }
 
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
 
           break;
         }
         break;
 
       case States::Tag:
-        switch (c) {
+        switch (_buffer[index]) {
         case '!':
-          if (_buffer[index + 1] == '-' && _buffer[index + 2] == '-')
           {
-            state = States::Comment;
-            index += 2;
+						if (_buffer[index + 1] == '-' && _buffer[index + 2] == '-')
+						{
+							state = States::Comment;
+							index += 2;
 
-            break;
-          }
+							break;
+						}
 
-          state = States::DOCTYPE;
-          c = _buffer[++index];
+						state = States::DOCTYPE;
+						index++;
 
-          {
-            const std::string doctypeIdentifier = "DOCTYPE";
+            const GParsing::String<CharT> doctypeIdentifier = "DOCTYPE";
+						const GParsing::String<CharT> compare = _buffer.Substring(index, doctypeIdentifier.Length());
 
-            for (size_t i = 0; i < doctypeIdentifier.length(); i++) {
-              if (!CaseUnsensitiveMatch(c, doctypeIdentifier[i])) {
-                throw std::runtime_error(
-                    "Doctype start tag found but string missing");
-              }
+						if (!compare.CaseInsensitiveMatch(doctypeIdentifier)) {
+							throw std::runtime_error("Doctype start tag found but string missing");
+						}
 
-              c = _buffer[++index];
-            }
+						index += compare.Length();
 
-            if (!IsWhitespace(c))
-            {
+
+            if (!HTMLIsWhitespace(index, _buffer)) {
               throw std::runtime_error("No whitespace after Doctype identifier");
             }
 
@@ -205,7 +195,7 @@ private:
           break;
 
         default:
-          if (IsWhitespace(c))
+          if (HTMLIsWhitespace(index, _buffer))
           {
             break;
           }
@@ -217,37 +207,35 @@ private:
         break;
 
       case States::DOCTYPE:
-        switch (c) {
+        switch (_buffer[index]) {
           case '>':
             state = States::Text;
-            token.Type() = HTMLTokenType::DOCTYPE;
-            token.RemoveSurroundingSpaces();
+            token.Type() = HTMLTokenType::Doctype;
+						token.Value().Trim();
 
             tokens.push_back(token);
             token = HTMLToken<CharT>();
             break;
           default:
-            token.IncrementSize();
-            token.SetCharacter(token.Size() - 1, c);
+						token.Value().Append(_buffer[index]);
             break;
         }
         break;
 
       case States::StartTag:
-        switch (c)
+        switch (_buffer[index])
         {
           case '>':
 
             state = States::Text;
             token.Type() = HTMLTokenType::StartTag;
-            token.RemoveSurroundingSpaces();
+						token.Value().Trim();
 
-            for (const auto& rawTextElement : _rawTextElements)
+            for (const GParsing::String<CharT> rawTextElement : _rawTextElements)
             {
-              if (CaseUnsensitiveMatch((CharT *)rawTextElement.c_str(), token.Value(), rawTextElement.length()))
-              {
-                state = States::TextOnly;
-              }
+							if (rawTextElement.CaseInsensitiveMatch(token.Value())) {
+                state = States::RawText;
+							}
             }
 
             tokens.push_back(token);
@@ -255,7 +243,7 @@ private:
             break;
 
           case '/':
-            token.AddFlag(HTMLTokenFlags::StartTagAutoClosing);
+            token.AddFlag(HTMLTokenFlag::StartTagAutoClosing);
             break;
 
           case '=':
@@ -268,12 +256,12 @@ private:
             {
               index--;
 
-              if (!IsWhitespace(_buffer[index]))
+              if (!HTMLIsWhitespace(index, _buffer))
               {
                 found = true;
               }
 
-              if (IsWhitespace(_buffer[index]) && found)
+              if (HTMLIsWhitespace(index, _buffer) && found)
               {
                 stop = true;
               }
@@ -281,65 +269,63 @@ private:
 
             const size_t attributeSize = delimiterIndex - index;
 
-            token.Erase(token.Size() - attributeSize, attributeSize);
+						token.Value().Erase(token.Value().Length() - attributeSize, attributeSize);
 
             state = States::AttributeKey;
 
             token.Type() = HTMLTokenType::StartTag;
-            token.RemoveSurroundingSpaces();
+						token.Value().Trim();
 
             tokens.push_back(token);
             token = HTMLToken<CharT>();
             break;
           }
           default:
-            token.IncrementSize();
-            token.SetCharacter(token.Size() - 1, c);
+						token.Value().Append(_buffer[index]);
             break;
         }
         break;
       
       case States::EndTag:
-        switch (c)
+        switch (_buffer[index])
         {
         case '>':
           state = States::Text;
 
           token.Type() = HTMLTokenType::EndTag;
-          token.RemoveSurroundingSpaces();
+					token.Value().Trim();
           tokens.push_back(token);
 
           token = HTMLToken<CharT>();
           break;
         default:
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
           break;
         }
         break;
 
       case States::AttributeKey:
-        switch (c)
+        switch (_buffer[index])
         {
         case '\'':
         {
           state = States::AttributeValueSingleQuoted;
 
-          for (int64_t i = token.Size() - 1; i >= 0; i--)
+          for (int64_t i = token.Value().Length() - 1; i >= 0; i--)
           {
-            if (token.GetCharacter(i) == '=')
+            if (token.Value()[i] == '=')
             {
-              token.SetCharacter(i, ' ');
+							token.Value()[i] = ' ';
             }
 
-            if (!IsWhitespace(token.GetCharacter(i)))
+            if (!HTMLIsWhitespace(i, token.Value()))
             {
               break;
             }
           }
 
           token.Type() = HTMLTokenType::Attribute;
-          token.RemoveSurroundingSpaces();
+					token.Value().Trim();
           tokens.push_back(token);
 
           token = HTMLToken<CharT>();
@@ -348,21 +334,21 @@ private:
         case '"':
           state = States::AttributeValueDoubleQuoted;
 
-          for (int64_t i = token.Size() - 1; i >= 0; i--)
+          for (int64_t i = token.Value().Length() - 1; i >= 0; i--)
           {
-            if (token.GetCharacter(i) == '=')
+            if (token.Value()[i] == '=')
             {
-              token.SetCharacter(i, ' ');
+							token.Value()[i] = ' ';
             }
 
-            if (!IsWhitespace(token.GetCharacter(i)))
+            if (!HTMLIsWhitespace(i, token.Value()))
             {
               break;
             }
           }
 
           token.Type() = HTMLTokenType::Attribute;
-          token.RemoveSurroundingSpaces();
+					token.Value().Trim();
           tokens.push_back(token);
 
           token = HTMLToken<CharT>();
@@ -371,7 +357,7 @@ private:
         case '/':
         {
           index++;
-          while (IsWhitespace(_buffer[index]))
+          while (HTMLIsWhitespace(index, _buffer))
           {
             index++;
           }
@@ -394,7 +380,7 @@ private:
 
           if (tokenIndex >= 0 && tokens[tokenIndex].Type() == HTMLTokenType::StartTag)
           {
-            tokens[tokenIndex].AddFlag(HTMLTokenFlags::StartTagAutoClosing);
+            tokens[tokenIndex].AddFlag(HTMLTokenFlag::StartTagAutoClosing);
           }
 
           state = States::Text;
@@ -418,63 +404,59 @@ private:
 
           if (tokenIndex >= 0 && tokens[tokenIndex].Type() == HTMLTokenType::StartTag)
           {
-            for (const auto& rawTextElement : _rawTextElements)
+            for (const GParsing::String<CharT> rawTextElement : _rawTextElements)
             {
-              if (CaseUnsensitiveMatch((CharT *)rawTextElement.c_str(), tokens[tokenIndex].Value(), rawTextElement.length()))
-              {
-                state = States::TextOnly;
-              }
+							if (rawTextElement.CaseInsensitiveMatch(tokens[tokenIndex].Value())) {
+                state = States::RawText;
+							}
             }
           }
 
           break;
         }
         default:
-          if (IsWhitespace(c) && token.Size() <= 0)
+          if (HTMLIsWhitespace(index, _buffer) && token.Value().Length() <= 0)
           {
             break;
           }
 
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
           break;
         }
         break;
 
       case States::AttributeValueSingleQuoted:
-        switch (c)
+        switch (_buffer[index])
         {
         case '\'':
           state = States::AttributeKey;
           token.Type() = HTMLTokenType::AttributeValue;
-          token.RemoveSurroundingSpaces();
+					token.Value().Trim();
           tokens.push_back(token);
 
           token = HTMLToken<CharT>();
           break;
 
         default:
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
           break;
         }
         break;
 
       case States::AttributeValueDoubleQuoted:
-        switch (c)
+        switch (_buffer[index])
         {
         case '"':
           state = States::AttributeKey;
           token.Type() = HTMLTokenType::AttributeValue;
-          token.RemoveSurroundingSpaces();
+					token.Value().Trim();
           tokens.push_back(token);
 
           token = HTMLToken<CharT>();
           break;
 
         default:
-          token.IncrementSize();
-          token.SetCharacter(token.Size() - 1, c);
+					token.Value().Append(_buffer[index]);
           break;
         }
         break;
@@ -487,16 +469,16 @@ private:
     {
       std::string tokenName;
 
-      for (size_t tokenIndex = 0; tokenIndex < tokens[index].Size(); tokenIndex++)
+      for (size_t tokenIndex = 0; tokenIndex < tokens[index].Value().Length(); tokenIndex++)
       {
-        tokenName += tokens[index].GetCharacter(tokenIndex);
+        tokenName += tokens[index].Value()[tokenIndex];
       }
 
       for (size_t voidElementIndex = 0; voidElementIndex < _voidElements.size(); voidElementIndex++)
       {
         if (tokenName == _voidElements[voidElementIndex])
         {
-          tokens[index].AddFlag(HTMLTokenFlags::StartTagAutoClosing);
+          tokens[index].AddFlag(HTMLTokenFlag::StartTagAutoClosing);
         }
       }
     }
@@ -517,7 +499,7 @@ private:
     {
       const HTMLToken<CharT> &token = _tokens[index];
 
-      if (token.Type() == HTMLTokenType::DOCTYPE)
+      if (token.Type() == HTMLTokenType::Doctype)
       {
         foundDoctype = true;
         m_doctypeToken.Parse(token);
@@ -536,9 +518,9 @@ private:
       const HTMLToken<CharT>& token = _tokens[index];
       std::string tokenString;
 
-      for (size_t tokenIndex = 0; tokenIndex < token.Size(); tokenIndex++)
+      for (size_t tokenIndex = 0; tokenIndex < token.Value().Length(); tokenIndex++)
       {
-        tokenString += token.GetCharacter(tokenIndex);
+        tokenString += token.Value()[tokenIndex];
       }
 
       if (token.Type() == HTMLTokenType::StartTag && tokenString == m_doctypeToken.root)
@@ -556,20 +538,20 @@ private:
     m_rootElement->ParseFromTokens(_tokens, rootTokenIndex);
   }
 
-  void _SerializeElement(std::vector<CharT>& _buffer, const HTMLElement<CharT>* const _element, const size_t _indentLevel, const CharT* const _indentCharacters, const size_t _indentCharactersLen) const {
+  void _SerializeElement(GParsing::String<CharT>& _buffer, const HTMLElement<CharT>* const _element, const size_t _indentLevel, const GParsing::String<CharT> &_indentCharacters) const {
     for (size_t indent = 0; indent < _indentLevel; indent++)
     {
-      for (size_t indentIndex = 0; indentIndex < _indentCharactersLen; indentIndex++)
+      for (size_t indentIndex = 0; indentIndex < _indentCharacters.Length(); indentIndex++)
       {
-        _buffer.push_back(_indentCharacters[indentIndex]);
+        _buffer.Append(_indentCharacters[indentIndex]);
       }
     }
 
-    _buffer.push_back('<');
+    _buffer.Append('<');
 
-    for (size_t nameIndex = 0; nameIndex < _element->GetNameSize(); nameIndex++)
+    for (size_t nameIndex = 0; nameIndex < _element->GetName().Length(); nameIndex++)
     {
-      _buffer.push_back(_element->GetName()[nameIndex]);
+      _buffer.Append(_element->GetName()[nameIndex]);
     }
 
     if (_element->GetArgumentCount() > 0)
@@ -578,39 +560,39 @@ private:
       {
         const HTMLArgument<CharT>* argument = _element->GetArgument(argumentIndex);
 
-        _buffer.push_back(' ');
+        _buffer.Append(' ');
 
         for (size_t keyIndex = 0; keyIndex < argument->GetKeySize(); keyIndex++)
         {
-          _buffer.push_back(argument->GetKey()[keyIndex]);
+          _buffer.Append(argument->GetKey()[keyIndex]);
         }
 
-        _buffer.push_back('=');
-        _buffer.push_back('\"');
+        _buffer.Append('=');
+        _buffer.Append('\"');
 
         for (size_t valueIndex = 0; valueIndex < argument->GetValueSize(); valueIndex++)
         {
-          _buffer.push_back(argument->GetValue()[valueIndex]);
+          _buffer.Append(argument->GetValue()[valueIndex]);
         }
 
-        _buffer.push_back('\"');
+        _buffer.Append('\"');
       }
     }
 
     if (_element->GetAutoClosing())
     {
-      _buffer.push_back('/');
+      _buffer.Append('/');
     }
 
-    _buffer.push_back('>');
+    _buffer.Append('>');
 
     for (size_t valueIndex = 0; valueIndex < _element->GetValuesAmount(); valueIndex++)
     {
-      _buffer.push_back('\n');
+      _buffer.Append('\n');
 
       bool isChildObject = false;
-      const CharT *const value = _element->GetValueAtIndex(valueIndex);
-      const size_t valueLen = _element->GetValueSizeAtIndex(valueIndex);
+      const auto value = _element->GetValueAtIndex(valueIndex);
+      const size_t valueLen = value.Length();
 
       if (valueLen <= 0)
       {
@@ -626,19 +608,17 @@ private:
       {
         for (size_t indent = 0; indent < _indentLevel; indent++)
         {
-          for (size_t indentIndex = 0; indentIndex < _indentCharactersLen; indentIndex++)
+          for (size_t indentIndex = 0; indentIndex < _indentCharacters.Length(); indentIndex++)
           {
-            _buffer.push_back(_indentCharacters[indentIndex]);
+            _buffer.Append(_indentCharacters[indentIndex]);
           }
         }
 
         for (size_t index = 0; index < valueLen; index++)
         {
-          _buffer.push_back(value[index]);
+          _buffer.Append(value[index]);
         }
       }
-
-
 
       else
       {
@@ -651,30 +631,30 @@ private:
 
         size_t childIndex = std::stoul(childIndexString);
 
-        _SerializeElement(_buffer, _element->GetChild(childIndex), _indentLevel + 1, _indentCharacters, _indentCharactersLen);
+        _SerializeElement(_buffer, _element->GetChild(childIndex), _indentLevel + 1, _indentCharacters);
       }
     }
 
     if (!_element->GetAutoClosing())
     {
-      _buffer.push_back('\n');
+      _buffer.Append('\n');
 
       for (size_t indent = 0; indent < _indentLevel; indent++)
       {
-        for (size_t indentIndex = 0; indentIndex < _indentCharactersLen; indentIndex++)
+        for (size_t indentIndex = 0; indentIndex < _indentCharacters.Length(); indentIndex++)
         {
-          _buffer.push_back(_indentCharacters[indentIndex]);
+          _buffer.Append(_indentCharacters[indentIndex]);
         }
       }
 
-      _buffer.push_back('<');
-      _buffer.push_back('/');
+      _buffer.Append('<');
+      _buffer.Append('/');
 
-      for (size_t nameIndex = 0; nameIndex < _element->GetNameSize(); nameIndex++)
+      for (size_t nameIndex = 0; nameIndex < _element->GetName().Length(); nameIndex++)
       {
-        _buffer.push_back(_element->GetName()[nameIndex]);
+        _buffer.Append(_element->GetName()[nameIndex]);
       }
-      _buffer.push_back('>');
+      _buffer.Append('>');
     }
   }
 
@@ -722,9 +702,9 @@ public:
     delete m_rootElement;
   }
 
-  void Parse(const CharT *const _buffer, const size_t _bufferLen, const std::vector<std::string> &_voidElements = GParsing::HTML_VOID_ELEMENTS, const std::vector<std::string>& _rawTextElements = GParsing::HTML_RAW_TEXT_PARSE_ELEMENTS) {
+  void Parse(const GParsing::String<CharT> &_buffer, const std::vector<std::string> &_voidElements = GParsing::HTML_VOID_ELEMENTS, const std::vector<std::string>& _rawTextElements = GParsing::HTML_RAW_TEXT_PARSE_ELEMENTS) {
     std::vector<HTMLToken<CharT>> tokens;
-    tokens = _Tokenize(_buffer, _bufferLen, _voidElements, _rawTextElements);
+    tokens = _Tokenize(_buffer, _voidElements, _rawTextElements);
 
     //for (size_t index = 0; index < tokens.size(); index++)
     //{
@@ -751,8 +731,8 @@ public:
     _BuildTree(tokens);
   }
 
-  std::vector<CharT> Serialize(const CharT *const _indentCharacters, const size_t _indentCharactersLen) const {
-    std::vector<CharT> output;
+	GParsing::String<CharT> Serialize(const GParsing::String<CharT> &_indentCharacters) const {
+    GParsing::String<CharT> output;
 
     if (m_doctypeToken.IsValid())
     {
@@ -760,38 +740,38 @@ public:
 
       for (const CharT& c: doctypeIdentifier)
       {
-        output.push_back(c);
+        output.Append(c);
       }
 
-      output.push_back(' ');
+      output.Append(' ');
 
       for (const CharT& c : m_doctypeToken.root)
       {
-        output.push_back(c);
+        output.Append(c);
       }
 
-      output.push_back(' ');
+      output.Append(' ');
 
       for (const CharT& c : m_doctypeToken.publicity)
       {
-        output.push_back(c);
+        output.Append(c);
       }
 
-      output.push_back(' ');
+      output.Append(' ');
 
       for (const CharT& c : m_doctypeToken.declaration)
       {
-        output.push_back(c);
+        output.Append(c);
       }
 
-      output.push_back('>');
-      output.push_back('\n');
+      output.Append('>');
+      output.Append('\n');
     }
 
     const HTMLElement<CharT>* root = GetRootElement();
-    _SerializeElement(output, root, 0, _indentCharacters, _indentCharactersLen);
+    _SerializeElement(output, root, 0, _indentCharacters);
 
-    output.push_back('\0');
+    output.Append('\0');
 
     return output;
   }

@@ -1,5 +1,7 @@
 #pragma once
 #include "GParsing/EXIF/EXIFDataType.hpp"
+#include "GParsing/EXIF/EXIFBuffers.hpp"
+#include "GParsing/Core/Strings.hpp"
 #include <vector>
 #include <cstdint>
 #include <stdexcept>
@@ -316,38 +318,36 @@ namespace GParsing {
 	class EXIFTag
 	{
 	private:
-		EXIFTagNumber m_id;
-		EXIFDataType m_type;
-		std::vector<std::vector<ByteT>> m_components;
+		EXIFTagNumber m_id = EXIFTagNumber::UNKNOWN;
+		EXIFDataType m_type = EXIFDataType::UNKNOWN;
+		std::vector<GParsing::String<ByteT>> m_components;
 
 	public:
-		EXIFTag() : m_type(EXIFDataType::UNKNOWN), m_id(EXIFTagNumber::UNKNOWN) {		}
+		EXIFTag() = default;
 
 		EXIFTagNumber GetID() const { return m_id; }
-
 		void SetID(const EXIFTagNumber _id) { m_id = _id; }
 
 		size_t GetByteSize() const { return EXIFDataTypeSizes.at(m_type); }
 
 		EXIFDataType GetType() const { return m_type; }
-
 		void SetType(const EXIFDataType _type) { 
 			m_type = _type;
 			
 			for (auto& component : m_components)
 			{
-				component.resize(GetByteSize());
+				component.Resize(GetByteSize());
 			}
 		}
 
 		size_t GetComponentsCount() const { return m_components.size(); }
 
-		std::vector<ByteT> GetComponentFromIndex(const size_t _index) const { return m_components[_index]; }
+		const GParsing::String<ByteT> &GetComponentFromIndex(const size_t _index) const { return m_components[_index]; }
 
-		std::vector<std::vector<ByteT>> GetComponents() const { return m_components; }
+		const std::vector<GParsing::String<ByteT>> &GetComponents() const { return m_components; }
 
-		void AppendComponent(const std::vector<ByteT>& _component) {
-			if (_component.size() != GetByteSize())
+		void AppendComponent(const GParsing::String<ByteT>& _component) {
+			if (_component.Length() != GetByteSize())
 			{
 				throw std::runtime_error("Value size not data type size");
 			}
@@ -355,7 +355,7 @@ namespace GParsing {
 			m_components.push_back(_component);
 		}
 
-		void PopComponent(std::vector<ByteT> &_back) {
+		void PopComponent(GParsing::String<ByteT> &_back) {
 			_back = m_components.back();
 			PopComponent();
 		}

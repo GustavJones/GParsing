@@ -1,8 +1,8 @@
 #pragma once
 #include <cmath>
 #include <string>
-#include <vector>
 #include "GParsing/JSON/JSONElement.hpp"
+#include "GParsing/JSON/JSONWhitespace.hpp"
 #include "GParsing/Core/Strings.hpp"
 
 namespace GParsing {
@@ -16,12 +16,12 @@ namespace GParsing {
 		double_t GetNumber() const { return m_number; }
 		void SetNumber(double_t _num) { m_number = _num; }
 
-		bool Parse(const CharT *const _buffer, const size_t _bufferLen) override {
+		bool Parse(const GParsing::String<CharT> &_buffer) override {
 			size_t index = 0;
 			std::string numberString;
 
 			bool isWhitespace = true;
-			while (index < _bufferLen && isWhitespace)
+			while (index < _buffer.Length() && isWhitespace)
 			{
 				switch (static_cast<JSONWhitespace>(_buffer[index]))
 				{
@@ -43,7 +43,7 @@ namespace GParsing {
 				}
 			}
 
-			while (index < _bufferLen && !isWhitespace)
+			while (index < _buffer.Length() && !isWhitespace)
 			{
 				switch (static_cast<JSONWhitespace>(_buffer[index]))
 				{
@@ -79,11 +79,7 @@ namespace GParsing {
 			}
 		}
 
-		bool Parse(const std::vector<CharT> &_buffer) override {
-			return Parse(_buffer.data(), _buffer.size());
-		}
-
-		bool Serialize(std::vector<CharT> &_buffer) override {
+		bool Serialize(GParsing::String<CharT> &_buffer) override {
 			std::string numberString;
 			try
 			{
@@ -94,12 +90,7 @@ namespace GParsing {
 				return false;
 			}
 
-			_buffer.resize(numberString.length());
-
-			for (size_t i = 0; i < numberString.length(); i++)
-			{
-				_buffer[i] = numberString[i];
-			}
+			_buffer = numberString;
 
 			return true;
 		}

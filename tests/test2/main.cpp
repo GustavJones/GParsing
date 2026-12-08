@@ -1,5 +1,6 @@
 #include "GParsing/GParsing.hpp"
 #include <string>
+#include <iostream>
 
 int main(int argc, char *argv[]) {
   const std::string test_response_string =
@@ -7,8 +8,8 @@ int main(int argc, char *argv[]) {
       "text/html\nContent-Length: 1354\n\n<html>\n<body>\n<h1>Happy New "
       "Millennium!</h1>\n(more file contents)\n  .\n  .\n  .\n</body>\n</html>";
 
-	GParsing::HTTPString<unsigned char> test_response = test_response_string;
-	GParsing::HTTPString<unsigned char> output;
+	GParsing::String<unsigned char> test_response = test_response_string;
+	GParsing::String<unsigned char> output;
 
   std::cout << "TEST2" << std::endl << std::endl;
 	std::cout << "Input: \n" << test_response << std::endl;

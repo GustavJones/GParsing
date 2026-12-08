@@ -1,5 +1,5 @@
 #pragma once
-#include "GParsing/HTTP/HTTPString.hpp"
+#include "GParsing/Core/Strings.hpp"
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -20,7 +20,7 @@ namespace GParsing {
 	};
 
 	template<typename CharT>
-	HTTPVersion HTTPGetVersion(const HTTPString<CharT> &_version) {
+	HTTPVersion HTTPGetVersion(const GParsing::String<CharT> &_version) {
 		for (const auto &versionString : HTTPVersionStrings) {
 			if (versionString.second.length() != _version.Length()) {
 				continue;
@@ -43,7 +43,7 @@ namespace GParsing {
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetVersionString(const HTTPVersion _version) {
+	GParsing::String<CharT> HTTPGetVersionString(const HTTPVersion _version) {
 		if (_version == HTTPVersion::Unknown) throw std::runtime_error("Unknown version...");
 		return HTTPVersionStrings.at(_version);
 	}

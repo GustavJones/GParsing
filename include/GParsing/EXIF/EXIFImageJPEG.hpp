@@ -3,10 +3,8 @@
 #include "GParsing/EXIF/EXIFDefinitions.hpp"
 #include "GParsing/EXIF/EXIFDataType.hpp"
 #include "GParsing/EXIF/EXIFTag.hpp"
-#include "GParsing/Core/Buffers.hpp"
+#include "GParsing/EXIF/EXIFBuffers.hpp"
 #include <vector>
-#include <iostream>
-#include <stdexcept>
 
 namespace GParsing {
 	template <typename ByteT>
@@ -47,36 +45,37 @@ namespace GParsing {
 			return true;
 		}
 
-		uint16_t _ParseMarker(const std::vector<unsigned char>& _imageBuffer, const size_t _markerIndex) {
-			if ((_markerIndex + 1) >= _imageBuffer.size() - 1)
+		uint16_t _ParseMarker(const GParsing::String<ByteT>& _imageBuffer, const size_t _markerIndex) {
+			if ((_markerIndex + 1) >= _imageBuffer.Length() - 1)
 			{
 				return 0;
 			}
 
-			return BytesFromBuffer<unsigned char, uint16_t>(_imageBuffer, _markerIndex, Endianness::BIG);
+			return BytesFromBuffer<ByteT, uint16_t>(_imageBuffer, _markerIndex, Endianness::BIG);
 		}
 
-		uint16_t _ParseSegmentSize(const std::vector<unsigned char>& _imageBuffer, const size_t _markerIndex) {
-			if (_markerIndex + 3 >= _imageBuffer.size() - 1)
+		uint16_t _ParseSegmentSize(const GParsing::String<ByteT>& _imageBuffer, const size_t _markerIndex) {
+			if (_markerIndex + 3 >= _imageBuffer.Length() - 1)
 			{
 				return false;
 			}
 
-			return BytesFromBuffer<unsigned char, uint16_t>(_imageBuffer, _markerIndex + 2, Endianness::BIG) - 2;
+			return BytesFromBuffer<ByteT, uint16_t>(_imageBuffer, _markerIndex + 2, Endianness::BIG) - 2;
 		}
 
-		bool _ParseSegmentBuffer(const std::vector<unsigned char>& _imageBuffer, const size_t _markerIndex, std::vector<unsigned char>& _markerBuffer) {
+		bool _ParseSegmentBuffer(const GParsing::String<ByteT>& _imageBuffer, const size_t _markerIndex, GParsing::String<ByteT>& _markerBuffer) {
 			uint16_t size = _ParseSegmentSize(_imageBuffer, _markerIndex);
 			if (size <= 0)
 			{
 				return false;
 			}
 
-			_markerBuffer = std::vector<unsigned char>(_imageBuffer.begin() + _markerIndex + 4, _imageBuffer.begin() + _markerIndex + size + 4);
+
+			_markerBuffer = _imageBuffer.Substring(_markerIndex + 4, size);
 			return true;
 		}
 
-		bool _ParseNextSegmentIndex(const std::vector<unsigned char>& _imageBuffer, const size_t _markerIndex, size_t & _nextSegmentIndex) {
+		bool _ParseNextSegmentIndex(const GParsing::String<ByteT>& _imageBuffer, const size_t _markerIndex, size_t & _nextSegmentIndex) {
 			uint16_t size = _ParseSegmentSize(_imageBuffer, _markerIndex);
 			if (size <= 0)
 			{
@@ -85,17 +84,13 @@ namespace GParsing {
 
 			_nextSegmentIndex = _markerIndex + size + 4;
 
-			if (_nextSegmentIndex >= _imageBuffer.size())
-			{
+			if (_nextSegmentIndex >= _imageBuffer.Length())
 				return false;
-			}
 			else
-			{
 				return true;
-			}
 		}
 
-		bool _FindEXIFBuffer(const std::vector<unsigned char>& _imageBuffer, const size_t _startMarkerIndex, std::vector<unsigned char>& _exifBuffer) {
+		bool _FindEXIFBuffer(const GParsing::String<ByteT>& _imageBuffer, const size_t _startMarkerIndex, GParsing::String<ByteT>& _exifBuffer) {
 			size_t markerIndex = _startMarkerIndex;
 			bool found = false;
 			while (!found)
@@ -127,7 +122,7 @@ namespace GParsing {
 			return found;
 		}
 
-		bool _ParseIFD(const std::vector<unsigned char> &_exifBuffer, const uint16_t _ifdStartOffset, const size_t _ifdEntryCount, Endianness _endianness, uint32_t &_ifdEndOffset) {
+		bool _ParseIFD(const GParsing::String<ByteT> &_exifBuffer, const uint16_t _ifdStartOffset, const size_t _ifdEntryCount, Endianness _endianness, uint32_t &_ifdEndOffset) {
 			const size_t ENTRY_SIZE = 12;
 
 			uint16_t tagID;
@@ -135,9 +130,9 @@ namespace GParsing {
 			size_t totalSize;
 			size_t dataTypeSize;
 			uint32_t componentsCount;
-			std::vector<unsigned char> data;
+			GParsing::String<ByteT> data;
 
-			std::vector<ByteT> component;
+			GParsing::String<ByteT> component;
 			EXIFTag<ByteT> tag;
 
 			_ifdEndOffset = BytesFromBuffer<unsigned char, uint32_t>(_exifBuffer, _ifdStartOffset + (_ifdEntryCount * ENTRY_SIZE) + 2, _endianness);
@@ -146,27 +141,27 @@ namespace GParsing {
 			{
 				for (size_t i = 0; i < _ifdEntryCount; i++)
 				{
-					std::vector<unsigned char> entry(_exifBuffer.begin() + _ifdStartOffset + (i * ENTRY_SIZE) + 2, _exifBuffer.begin() + _ifdStartOffset + ((i + 1) * ENTRY_SIZE) + 2);
+					GParsing::String<ByteT> entry = _exifBuffer.Substring(_ifdStartOffset + (i * ENTRY_SIZE) + 2, ENTRY_SIZE);
 
 					tagID = BytesFromBuffer<unsigned char, uint16_t>(entry, 0, Endianness::LITTLE);
 					dataType = static_cast<EXIFDataType>(BytesFromBuffer<unsigned char, uint16_t>(entry, 2, Endianness::LITTLE));
 					dataTypeSize = EXIFDataTypeSizes.at(dataType);
 					componentsCount = BytesFromBuffer<unsigned char, uint32_t>(entry, 4, Endianness::LITTLE);
 					totalSize = dataTypeSize * componentsCount;
-					data = std::vector<unsigned char>(entry.begin() + 8, entry.end());
+					data = entry.Substring(8);
 
 					tag.SetID(static_cast<EXIFTagNumber>(tagID));
 
 					tag.SetType(dataType);
-					component.resize(dataTypeSize);
+					component.Resize(dataTypeSize);
 
 					if (totalSize <= 4)
 					{
 						for (size_t i = 0; i < componentsCount; i++)
 						{
-							for (size_t j = 0; j < component.size(); j++)
+							for (size_t j = 0; j < component.Length(); j++)
 							{
-								component[component.size() - j - 1] = data[i * dataTypeSize + j];
+								component[component.Length() - j - 1] = data[i * dataTypeSize + j];
 							}
 
 							tag.AppendComponent(component);
@@ -181,9 +176,9 @@ namespace GParsing {
 
 						for (size_t i = 0; i < componentsCount; i++)
 						{
-							for (size_t j = 0; j < component.size(); j++)
+							for (size_t j = 0; j < component.Length(); j++)
 							{
-								component[component.size() - j - 1] = _exifBuffer[dataOffset + (i * dataTypeSize + j)];
+								component[component.Length() - j - 1] = _exifBuffer[dataOffset + (i * dataTypeSize + j)];
 							}
 
 							tag.AppendComponent(component);
@@ -198,25 +193,25 @@ namespace GParsing {
 			{
 				for (size_t i = 0; i < _ifdEntryCount; i++)
 				{
-					std::vector<unsigned char> entry(_exifBuffer.begin() + _ifdStartOffset + (i * ENTRY_SIZE) + 2, _exifBuffer.begin() + _ifdStartOffset + ((i + 1) * ENTRY_SIZE) + 2);
+					GParsing::String<ByteT> entry = _exifBuffer.Substring(_ifdStartOffset + (i * ENTRY_SIZE) + 2, ENTRY_SIZE);
 
 					tagID = BytesFromBuffer<unsigned char, uint16_t>(entry, 0, Endianness::BIG);
 					dataType = static_cast<EXIFDataType>(BytesFromBuffer<unsigned char, uint16_t>(entry, 2, Endianness::BIG));
 					dataTypeSize = EXIFDataTypeSizes.at(dataType);
 					componentsCount = BytesFromBuffer<unsigned char, uint32_t>(entry, 4, Endianness::BIG);
 					totalSize = dataTypeSize * componentsCount;
-					data = std::vector<unsigned char>(entry.begin() + 8, entry.end());
+					data = entry.Substring(8);
 
 					tag.SetID(static_cast<EXIFTagNumber>(tagID));
 
 					tag.SetType(dataType);
-					component.resize(dataTypeSize);
+					component.Resize(dataTypeSize);
 
 					if (totalSize <= 4)
 					{
 						for (size_t i = 0; i < componentsCount; i++)
 						{
-							for (size_t j = 0; j < component.size(); j++)
+							for (size_t j = 0; j < component.Length(); j++)
 							{
 								component[j] = data[i * dataTypeSize + j];
 							}
@@ -231,11 +226,11 @@ namespace GParsing {
 					{
 						uint32_t dataOffset = BytesFromBuffer<unsigned char, uint32_t>(data, 0, Endianness::BIG);
 
-						component.resize(dataTypeSize);
+						component.Resize(dataTypeSize);
 
 						for (size_t i = 0; i < componentsCount; i++)
 						{
-							for (size_t j = 0; j < component.size(); j++)
+							for (size_t j = 0; j < component.Length(); j++)
 							{
 								component[j] = _exifBuffer[dataOffset + (i * dataTypeSize + j)];
 							}
@@ -257,12 +252,12 @@ namespace GParsing {
 		}
 
 	public:
-		bool Parse(const std::vector<unsigned char>& _imageBuffer) override {
+		bool Parse(const GParsing::String<ByteT>& _imageBuffer) override {
 			this->tags.clear();
 
-			std::vector<unsigned char> exifBuffer;
+			GParsing::String<ByteT> exifBuffer;
 
-			if (_imageBuffer.size() == 0)
+			if (_imageBuffer.Length() == 0)
 			{
 				return false;
 			}
@@ -277,22 +272,28 @@ namespace GParsing {
 				return false;
 			}
 
-			if (!CaseSensitiveMatch(exifBuffer.data(), reinterpret_cast<const unsigned char *>("Exif\0\0"), 6))
+			GParsing::String<ByteT> EXIF_STRING = "Exif";
+			EXIF_STRING.Append('\0');
+			EXIF_STRING.Append('\0');
+
+			if (!exifBuffer.Substring(0, EXIF_STRING.Length()).CaseSensitiveMatch(EXIF_STRING))
 			{
 				return false;
 			}
 
-			exifBuffer.erase(exifBuffer.begin(), exifBuffer.begin() + 6);
+			exifBuffer.Erase(0, EXIF_STRING.Length());
 
 			uint32_t IFDOffset;
 			uint16_t IFDEntryCount;
 
-			const bool littleEndian = CaseSensitiveMatch(exifBuffer.data(), reinterpret_cast<const unsigned char*>("II"), 2);
-			const bool bigEndian = CaseSensitiveMatch(exifBuffer.data(), reinterpret_cast<const unsigned char*>("MM"), 2);
+			const bool littleEndian = exifBuffer.Substring(0, 2).CaseSensitiveMatch("II");
+			const bool bigEndian = exifBuffer.Substring(0, 2).CaseSensitiveMatch("MM");
 
 			if (littleEndian)
 			{
-				if (!CaseSensitiveMatch(exifBuffer.data() + 2, reinterpret_cast<const unsigned char *>("\x2A\x00"), 2))
+				GParsing::String<ByteT> someMarker = "\x2A";
+				someMarker.Append('\0');
+				if (!exifBuffer.Substring(2, 2).CaseSensitiveMatch(someMarker))
 				{
 					return false;
 				}
@@ -333,7 +334,7 @@ namespace GParsing {
 			}
 			else if (bigEndian)
 			{
-				if (!CaseSensitiveMatch(exifBuffer.data() + 2, reinterpret_cast<const unsigned char*>("\x00\x2A"), 2))
+				if (!exifBuffer.Substring(0, 2).CaseSensitiveMatch("\x00\x2A"))
 				{
 					return false;
 				}

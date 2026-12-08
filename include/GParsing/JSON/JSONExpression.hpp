@@ -1,9 +1,10 @@
 #pragma once
-#include "GParsing/Core/Buffers.hpp"
-#include "GParsing/Core/Compare.hpp"
 #include "GParsing/JSON/JSONWhitespace.hpp"
 #include "GParsing/JSON/JSONElement.hpp"
+#include "GParsing/Core/Strings.hpp"
+#include <string>
 #include <vector>
+#include <utility>
 
 namespace GParsing {
 	enum class JSONExpressionType
@@ -14,7 +15,11 @@ namespace GParsing {
 		True = 1,
 	};
 
-	static const std::vector<std::pair<std::string, JSONExpressionType>> JSONExpressionDefinitions = { {"true", JSONExpressionType::True}, {"false", JSONExpressionType::False}, {"null", JSONExpressionType::Null} };
+	static const std::vector<std::pair<std::string, JSONExpressionType>>
+			JSONExpressionDefinitions = {
+				{"true", JSONExpressionType::True},
+			  {"false", JSONExpressionType::False},
+			  {"null", JSONExpressionType::Null}};
 
 	template <typename CharT>
 	class JSONExpression : public JSONElement<CharT>
@@ -28,52 +33,41 @@ namespace GParsing {
 		JSONExpression& operator=(const JSONExpression<CharT>& _exp) = default;
 		JSONExpression& operator=(JSONExpression<CharT>&& _exp) = default;
 
-		bool Parse(const CharT* const _buffer, const size_t _bufferLen) override {
-			std::vector<CharT> expression(_bufferLen);
+		bool Parse(const GParsing::String<CharT> &_expression) override {
+			GParsing::String<CharT> expressionModified = _expression;
 
-			for (size_t i = 0; i < _bufferLen; i++)
-			{
-				expression[i] = _buffer[i];
-			}
-
-			GParsing::RemoveCharacterPadding(expression, {
+			expressionModified.Trim({
 				static_cast<CharT>(JSONWhitespace::SPACE),
 				static_cast<CharT>(JSONWhitespace::LINEFEED),
 				static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 				static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-				});
+			});
 
 			for (size_t i = 0; i < JSONExpressionDefinitions.size(); i++)
 			{
-				if (JSONExpressionDefinitions[i].first.length() != expression.size())
+				if (JSONExpressionDefinitions[i].first.length() != expressionModified.Length())
 				{
 					continue;
 				}
 
-				if (!CaseUnsensitiveMatch<CharT>(reinterpret_cast<const CharT *>(JSONExpressionDefinitions[i].first.c_str()), expression.data(), expression.size()))
+				if (!expressionModified.CaseInsensitiveMatch(JSONExpressionDefinitions[i].first))
 				{
 					continue;
 				}
-				else
-				{
-					m_type = JSONExpressionDefinitions[i].second;
-					return true;
-				}
+
+				m_type = JSONExpressionDefinitions[i].second;
+				return true;
 			}
 
 			return false;
 		}
 
-		bool Parse(const std::vector<CharT>& _buffer) override {
-			return Parse(_buffer.data(), _buffer.size());
-		}
-
-		bool Serialize(std::vector<CharT>& _buffer) override {
+		bool Serialize(GParsing::String<CharT>& _buffer) override {
 			for (size_t i = 0; i < JSONExpressionDefinitions.size(); i++)
 			{
 				if (m_type == JSONExpressionDefinitions[i].second)
 				{
-					_buffer.resize(JSONExpressionDefinitions[i].first.length());
+					_buffer.Resize(JSONExpressionDefinitions[i].first.length());
 					
 					for (size_t j = 0; j < JSONExpressionDefinitions[i].first.length(); j++)
 					{
@@ -84,7 +78,7 @@ namespace GParsing {
 				}
 			}
 
-			_buffer.clear();
+			_buffer.Resize(0);
 			return false;
 		}
 

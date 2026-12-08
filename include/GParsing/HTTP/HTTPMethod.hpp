@@ -1,5 +1,5 @@
 #pragma once
-#include "GParsing/HTTP/HTTPString.hpp"
+#include "GParsing/Core/Strings.hpp"
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -20,7 +20,7 @@ namespace GParsing {
 	};
 
 	template<typename CharT>
-	HTTPMethod HTTPGetMethod(const HTTPString<CharT> &_method) {
+	HTTPMethod HTTPGetMethod(const GParsing::String<CharT> &_method) {
 		for (const auto &methodString : HTTPMethodStrings) {
 			if (methodString.second.length() != _method.Length()) {
 				continue;
@@ -43,7 +43,7 @@ namespace GParsing {
 	}
 
 	template<typename CharT>
-	HTTPString<CharT> HTTPGetMethodString(const HTTPMethod _method) {
+	GParsing::String<CharT> HTTPGetMethodString(const HTTPMethod _method) {
 		if (_method == HTTPMethod::Unknown) throw std::runtime_error("Unknown method...");
 		return HTTPMethodStrings.at(_method);
 	}

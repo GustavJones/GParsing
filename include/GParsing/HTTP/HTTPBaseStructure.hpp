@@ -2,7 +2,6 @@
 #include "GParsing/HTTP/HTTPVersion.hpp"
 #include "GParsing/HTTP/HTTPHeader.hpp"
 #include "GParsing/HTTP/HTTPWhitespace.hpp"
-#include <stdexcept>
 #include <sstream>
 #include <ios>
 
@@ -25,19 +24,19 @@ namespace GParsing {
 
 		HTTPVersion m_version = HTTPVersion::Unknown;
 		HTTPHeaderList<CharT> m_headers;
-		HTTPString<CharT> m_message;
+		GParsing::String<CharT> m_message;
 	
 	protected:
-		static void SkipWhitespace(size_t &_index, const HTTPString<CharT> &_buffer) noexcept {
+		static void SkipWhitespace(size_t &_index, const GParsing::String<CharT> &_buffer) noexcept {
 			while (_index < _buffer.Length() && HTTPIsWhitespace(_index, _buffer)) _index++;
 		}
 
-		virtual HTTPVersion ParseVersion(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) = 0;
+		virtual HTTPVersion ParseVersion(State &_state, size_t &_index, const GParsing::String<CharT> &_buffer) = 0;
 
 		[[nodiscard]]
-		static HTTPString<CharT> ParseHeaderTag(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
+		static GParsing::String<CharT> ParseHeaderTag(State &_state, size_t &_index, const GParsing::String<CharT> &_buffer) {
 			const CharT VALUE_DELIMETER = ':';
-			HTTPString<CharT> tag;
+			GParsing::String<CharT> tag;
 
 			SkipWhitespace(_index, _buffer);
 
@@ -83,8 +82,8 @@ namespace GParsing {
 		}
 
 		[[nodiscard]]
-		static HTTPString<CharT> ParseHeaderValue(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
-			HTTPString<CharT> value;
+		static GParsing::String<CharT> ParseHeaderValue(State &_state, size_t &_index, const GParsing::String<CharT> &_buffer) {
+			GParsing::String<CharT> value;
 
 			SkipWhitespace(_index, _buffer);
 
@@ -116,8 +115,8 @@ namespace GParsing {
 		}
 
 		[[nodiscard]]
-		static HTTPString<CharT> ParseMessage(State &_state, size_t &_index, const HTTPString<CharT> &_buffer, const bool _chunkedMessages) {
-			HTTPString<CharT> message;
+		static GParsing::String<CharT> ParseMessage(State &_state, size_t &_index, const GParsing::String<CharT> &_buffer, const bool _chunkedMessages) {
+			GParsing::String<CharT> message;
 			std::wstring chunk;
 			size_t chunkSize = 0;
 
@@ -166,9 +165,9 @@ namespace GParsing {
 			return {};
 		}
 
-		virtual void SerializeVersion(State &_state, HTTPString<CharT> &_buffer) const = 0;
+		virtual void SerializeVersion(State &_state, GParsing::String<CharT> &_buffer) const = 0;
 
-		void SerializeHeaders(State &_state, HTTPString<CharT> &_buffer) const {
+		void SerializeHeaders(State &_state, GParsing::String<CharT> &_buffer) const {
 			for (size_t i = 0; i < m_headers.Size(); i++) {
 				_buffer.Append(m_headers[i].GetTag());
 				_buffer.Append(':');
@@ -181,11 +180,11 @@ namespace GParsing {
 			_state = State::Message;
 		}
 
-		void SerializeMessage(State &_state, HTTPString<CharT> &_buffer, const bool _chunkedMessages) const {
+		void SerializeMessage(State &_state, GParsing::String<CharT> &_buffer, const bool _chunkedMessages) const {
 			std::stringstream ss;
 			ss << std::hex << m_message.Length();
 
-			HTTPString<CharT> messageLenStr = ss.str();
+			GParsing::String<CharT> messageLenStr = ss.str();
 
 			if (_chunkedMessages) {
 				for (size_t i = 0; i < messageLenStr.Length(); i++) {
@@ -217,8 +216,8 @@ namespace GParsing {
 
 		bool UseChunkedTransferEncoding() const {
 			for (size_t i = 0; i < this->m_headers.Size(); i++) {
-				HTTPString<CharT> tag = m_headers[i].GetTag();
-				HTTPString<CharT> value = m_headers[i].GetValue();
+				GParsing::String<CharT> tag = m_headers[i].GetTag();
+				GParsing::String<CharT> value = m_headers[i].GetValue();
 
 				if (!tag.CaseInsensitiveMatch("Transfer-Encoding")) continue; 
 				if (value == "chunked") return true; 
@@ -228,12 +227,12 @@ namespace GParsing {
 		}
 
 	public:
-		const HTTPString<CharT> &GetMessage() const { return m_message; }
+		const GParsing::String<CharT> &GetMessage() const { return m_message; }
 		HTTPVersion GetVersion() const { return m_version; }
 	  const HTTPHeaderList<CharT> &GetHeaders() const { return m_headers; }
 
-		virtual void Parse(const HTTPString<CharT> &_buffer) = 0;
-		virtual void Serialize(HTTPString<CharT> &_buffer) const = 0;
+		virtual void Parse(const GParsing::String<CharT> &_buffer) = 0;
+		virtual void Serialize(GParsing::String<CharT> &_buffer) const = 0;
 		virtual void Clear() = 0;
 
 		virtual ~HTTPBaseStructure() = default;

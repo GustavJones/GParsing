@@ -1,6 +1,5 @@
 #pragma once
-#include <vector>
-#include <cstddef>
+#include "GParsing/Core/Strings.hpp"
 
 namespace GParsing {
   template <typename CharT>
@@ -9,10 +8,9 @@ namespace GParsing {
 	public:
 		virtual ~JSONElement() = default;
 
-		virtual bool Parse(const CharT* const _buffer, const size_t _bufferLen) = 0;
-		virtual bool Parse(const std::vector<CharT>& _buffer) = 0;
+		virtual bool Parse(const GParsing::String<CharT>& _buffer) = 0;
 
-		virtual bool Serialize(std::vector<CharT>& _buffer) = 0;
+		virtual bool Serialize(GParsing::String<CharT>& _buffer) = 0;
 
 		virtual JSONElement* Copy() const = 0;
 	};

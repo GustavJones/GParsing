@@ -1,17 +1,18 @@
 #pragma once
 #include "GParsing/HTTP/HTTPBaseStructure.hpp"
 #include "GParsing/HTTP/HTTPWhitespace.hpp"
+#include "GParsing/Core/Strings.hpp"
 
 namespace GParsing {
 	template<typename CharT>
 	class HTTPResponse : public HTTPBaseStructure<CharT> {
 	private:
 		using typename HTTPBaseStructure<CharT>::State;
-		HTTPString<CharT> m_responseCode, m_responseMessage;
+		String<CharT> m_responseCode, m_responseMessage;
 
 		[[nodiscard]]
-		HTTPVersion ParseVersion(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) override {
-			HTTPString<CharT> version;
+		HTTPVersion ParseVersion(State &_state, size_t &_index, const String<CharT> &_buffer) override {
+			String<CharT> version;
 
 			this->SkipWhitespace(_index, _buffer);
 
@@ -38,8 +39,8 @@ namespace GParsing {
 			return HTTPVersion::Unknown;
 		}
 
-		HTTPString<CharT> ParseResponseCode(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
-			HTTPString<CharT> responseCode;
+		String<CharT> ParseResponseCode(State &_state, size_t &_index, const String<CharT> &_buffer) {
+			String<CharT> responseCode;
 
 			this->SkipWhitespace(_index, _buffer);
 
@@ -67,8 +68,8 @@ namespace GParsing {
 			return {};
 		}
 
-		HTTPString<CharT> ParseResponseMessage(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
-			HTTPString<CharT> responseMessage;
+		String<CharT> ParseResponseMessage(State &_state, size_t &_index, const String<CharT> &_buffer) {
+			String<CharT> responseMessage;
 
 			this->SkipWhitespace(_index, _buffer);
 
@@ -96,21 +97,21 @@ namespace GParsing {
 			return {};
 		}
 
-		void SerializeVersion(State &_state, HTTPString<CharT> &_buffer) const override {
+		void SerializeVersion(State &_state, String<CharT> &_buffer) const override {
 			_buffer.Append(HTTPGetVersionString<CharT>(this->m_version));
 			_buffer.Append(HTTPGetWhitespaceString<CharT>());
 
 			_state = State::ResponseCode;
 		}
 
-		void SerializeResponseCode(State &_state, HTTPString<CharT> &_buffer) const {
+		void SerializeResponseCode(State &_state, String<CharT> &_buffer) const {
 			_buffer.Append(m_responseCode);
 			_buffer.Append(HTTPGetWhitespaceString<CharT>());
 
 			_state = State::ResponseMessage;
 		}
 
-		void SerializeResponseMessage(State &_state, HTTPString<CharT> &_buffer) const {
+		void SerializeResponseMessage(State &_state, String<CharT> &_buffer) const {
 			_buffer.Append(m_responseMessage);
 			_buffer.Append(HTTPGetNewlineString<CharT>());
 
@@ -118,7 +119,7 @@ namespace GParsing {
 		}
 
 	public:
-		void Parse(const HTTPString<CharT> &_buffer) override {
+		void Parse(const String<CharT> &_buffer) override {
 			HTTPHeader<CharT> header;
 			State state = State::Version;
 			size_t index = 0;
@@ -171,7 +172,7 @@ namespace GParsing {
 			}
 		}
 
-		void Serialize(HTTPString<CharT> &_buffer) const override {
+		void Serialize(String<CharT> &_buffer) const override {
 			State state = State::Version;
 
 			while (state != State::Idle) {

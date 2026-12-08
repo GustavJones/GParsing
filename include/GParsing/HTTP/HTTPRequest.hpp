@@ -14,11 +14,11 @@ namespace GParsing {
 		using typename HTTPBaseStructure<CharT>::State;
 
 		HTTPMethod m_method = HTTPMethod::Unknown;
-		HTTPString<CharT> m_uri;
+		String<CharT> m_uri;
 
 	[[nodiscard]]
-	static HTTPMethod ParseMethod(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
-		HTTPString<CharT> method;
+	static HTTPMethod ParseMethod(State &_state, size_t &_index, const String<CharT> &_buffer) {
+		String<CharT> method;
 
 		HTTPBaseStructure<CharT>::SkipWhitespace(_index, _buffer);
 
@@ -46,8 +46,8 @@ namespace GParsing {
 	}
 
 	[[nodiscard]]
-	static HTTPString<CharT> ParseURI(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) {
-		HTTPString<CharT> uri;
+	static String<CharT> ParseURI(State &_state, size_t &_index, const String<CharT> &_buffer) {
+		String<CharT> uri;
 
 		HTTPBaseStructure<CharT>::SkipWhitespace(_index, _buffer);
 
@@ -75,8 +75,8 @@ namespace GParsing {
 	}
 
 	[[nodiscard]]
-	HTTPVersion ParseVersion(State &_state, size_t &_index, const HTTPString<CharT> &_buffer) override {
-		HTTPString<CharT> version;
+	HTTPVersion ParseVersion(State &_state, size_t &_index, const String<CharT> &_buffer) override {
+		String<CharT> version;
 
 		this->SkipWhitespace(_index, _buffer);
 
@@ -104,21 +104,21 @@ namespace GParsing {
 		return HTTPVersion::Unknown;
 	}
 
-	void SerializeMethod(State &_state, HTTPString<CharT> &_buffer) const {
+	void SerializeMethod(State &_state, String<CharT> &_buffer) const {
 		_buffer.Append(HTTPGetMethodString<CharT>(m_method));
 		_buffer.Append(HTTPGetWhitespaceString<CharT>());
 
 		_state = State::URI;
 	}
 
-	void SerializeURI(State &_state, HTTPString<CharT> &_buffer) const {
+	void SerializeURI(State &_state, String<CharT> &_buffer) const {
 		_buffer.Append(m_uri);
 		_buffer.Append(HTTPGetWhitespaceString<CharT>());
 
 		_state = State::Version;
 	}
 
-	void SerializeVersion(State &_state, HTTPString<CharT> &_buffer) const override {
+	void SerializeVersion(State &_state, String<CharT> &_buffer) const override {
 		_buffer.Append(HTTPGetVersionString<CharT>(this->m_version));
 		_buffer.Append(HTTPGetNewlineString<CharT>());
 
@@ -129,7 +129,7 @@ namespace GParsing {
 		HTTPRequest() = default;
 		~HTTPRequest() = default;
 
-		void Parse(const HTTPString<CharT> &_buffer) override {
+		void Parse(const String<CharT> &_buffer) override {
 			HTTPHeader<CharT> header;
 			State state = State::Method;
 			size_t index = 0;
@@ -182,7 +182,7 @@ namespace GParsing {
 			}
 		}
 
-		void Serialize(HTTPString<CharT> &_buffer) const override {
+		void Serialize(String<CharT> &_buffer) const override {
 			State state = State::Method;
 
 			while (state != State::Idle) {

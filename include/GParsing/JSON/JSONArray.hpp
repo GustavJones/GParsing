@@ -1,5 +1,4 @@
 #pragma once
-#include "GParsing/Core/Buffers.hpp"
 #include "GParsing/JSON/JSONWhitespace.hpp"
 #include "GParsing/JSON/JSONValue.hpp"
 #include <vector>
@@ -17,49 +16,44 @@ namespace GParsing {
 			return new JSONArray(*this);
 		}
 
-		bool Parse(const CharT* const _buffer, const size_t _bufferLen) override {
+		bool Parse(const GParsing::String<CharT> &_buffer) override {
 			State state;
 			size_t objectScopeCount = 0;
 			size_t arrayScopeCount = 0;
 			size_t index = 0;
-			std::vector<CharT> buffer(_bufferLen);
-			std::vector<CharT> valueBuffer;
+			GParsing::String<CharT> buffer = _buffer;
+			GParsing::String<CharT> valueBuffer;
 			state = State::NORMAL;
 
-			for (size_t i = 0; i < _bufferLen; i++)
-			{
-				buffer[i] = _buffer[i];
-			}
+			buffer.Trim({
+					static_cast<CharT>(JSONWhitespace::SPACE),
+					static_cast<CharT>(JSONWhitespace::LINEFEED),
+					static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
+					static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
+			});
 
-			GParsing::RemoveCharacterPadding(buffer, {
-				static_cast<CharT>(JSONWhitespace::SPACE),
-				static_cast<CharT>(JSONWhitespace::LINEFEED),
-				static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
-				static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-				});
-
-			if (buffer.size() <= 0)
+			if (buffer.Length() <= 0)
 			{
 				m_values.clear();
 				return false;
 			}
-			else if (buffer[0] != '[' || buffer[buffer.size() - 1] != ']')
+			else if (buffer[0] != '[' || buffer[buffer.Length() - 1] != ']')
 			{
 				m_values.clear();
 				return false;
 			}
 			else
 			{
-				buffer.erase(buffer.begin(), buffer.begin() + 1);
-				buffer.erase(buffer.end() - 1, buffer.end());
+				buffer.Erase(0, 1);
+				buffer.Erase(buffer.Length() - 1, 1);
 			}
 
-			if (buffer.size() == 0)
+			if (buffer.Length() == 0)
 			{
 				return true;
 			}
 
-			while (index < buffer.size())
+			while (index < buffer.Length())
 			{
 				switch (state)
 				{
@@ -95,7 +89,7 @@ namespace GParsing {
 							objectScopeCount++;
 						}
 						
-						valueBuffer.push_back(buffer[index]);
+						valueBuffer.Append(buffer[index]);
 						break;
 					}
 
@@ -108,16 +102,16 @@ namespace GParsing {
 					case ',':
 					{
             if (arrayScopeCount > 0 || objectScopeCount > 0) {
-              valueBuffer.push_back(buffer[index]);
+              valueBuffer.Append(buffer[index]);
 
-              if (index == buffer.size() - 1)
+              if (index == buffer.Length() - 1)
               {
-                GParsing::RemoveCharacterPadding(valueBuffer, {
+								valueBuffer.Trim({
                   static_cast<CharT>(JSONWhitespace::SPACE),
                   static_cast<CharT>(JSONWhitespace::LINEFEED),
                   static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
                   static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-                  });
+								});
 
                 m_values.emplace_back();
                 if (!m_values[m_values.size() - 1].Parse(valueBuffer))
@@ -134,12 +128,12 @@ namespace GParsing {
 
 						state = State::NORMAL;
 
-						GParsing::RemoveCharacterPadding(valueBuffer, {
+						valueBuffer.Trim({
 							static_cast<CharT>(JSONWhitespace::SPACE),
 							static_cast<CharT>(JSONWhitespace::LINEFEED),
 							static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 							static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-							});
+						});
 
 						m_values.emplace_back();
 						if (!m_values[m_values.size() - 1].Parse(valueBuffer)) {
@@ -147,19 +141,19 @@ namespace GParsing {
 							return false;
 						}
 
-						valueBuffer.clear();
+						valueBuffer.Resize(0);
 						break;
 					}
 					case '[':
 					{
 						arrayScopeCount++;
-						valueBuffer.push_back(buffer[index]);
+						valueBuffer.Append(buffer[index]);
 						break;
 					}
 					case '{':
 					{
 						objectScopeCount++;
-						valueBuffer.push_back(buffer[index]);
+						valueBuffer.Append(buffer[index]);
 						break;
 					}
 					case ']':
@@ -167,16 +161,16 @@ namespace GParsing {
 						if (arrayScopeCount > 0)
 						{
 							arrayScopeCount--;
-							valueBuffer.push_back(buffer[index]);
+							valueBuffer.Append(buffer[index]);
 						}
 						else
 						{
-							GParsing::RemoveCharacterPadding(valueBuffer, {
+							valueBuffer.Trim({
 								static_cast<CharT>(JSONWhitespace::SPACE),
 								static_cast<CharT>(JSONWhitespace::LINEFEED),
 								static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 								static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-								});
+							});
 
 							m_values.emplace_back();
 							if (!m_values[m_values.size() - 1].Parse(valueBuffer))
@@ -195,7 +189,7 @@ namespace GParsing {
 						if (objectScopeCount > 0)
 						{
 							objectScopeCount--;
-							valueBuffer.push_back(buffer[index]);
+							valueBuffer.Append(buffer[index]);
 						}
 						else
 						{
@@ -206,16 +200,16 @@ namespace GParsing {
 						break;
 					}
 					default:
-						valueBuffer.push_back(buffer[index]);
+						valueBuffer.Append(buffer[index]);
 
-						if (index == buffer.size() - 1)
+						if (index == buffer.Length() - 1)
 						{
-							GParsing::RemoveCharacterPadding(valueBuffer, {
+							valueBuffer.Trim({
 								static_cast<CharT>(JSONWhitespace::SPACE),
 								static_cast<CharT>(JSONWhitespace::LINEFEED),
 								static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 								static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-								});
+							});
 
 							m_values.emplace_back();
 							if (!m_values[m_values.size() - 1].Parse(valueBuffer))
@@ -236,12 +230,12 @@ namespace GParsing {
 				index++;
 			}
 
-			GParsing::RemoveCharacterPadding(valueBuffer, {
+			valueBuffer.Trim({
 				static_cast<CharT>(JSONWhitespace::SPACE),
 				static_cast<CharT>(JSONWhitespace::LINEFEED),
 				static_cast<CharT>(JSONWhitespace::HORIZONTAL_TAB),
 				static_cast<CharT>(JSONWhitespace::CARRIAGE_RETURN),
-				});
+			});
 
 			m_values.emplace_back();
 			if (!m_values[m_values.size() - 1].Parse(valueBuffer))
@@ -253,34 +247,30 @@ namespace GParsing {
 			return true;
 		}
 
-		bool Parse(const std::vector<CharT>& _buffer) override {
-			return Parse(_buffer.data(), _buffer.size());
-		}
+		bool Serialize(GParsing::String<CharT>& _buffer) override {
+			GParsing::String<CharT> tempBuffer;
 
-		bool Serialize(std::vector<CharT>& _buffer) override {
-			std::vector<CharT> tempBuffer;
-
-			_buffer.clear();
-			_buffer.push_back('[');
+			_buffer.Resize(0);
+			_buffer.Append('[');
 
 			for (size_t i = 0; i < m_values.size(); i++)
 			{
 				if (!m_values[i].Serialize(tempBuffer))
 				{
-					_buffer.clear();
+					_buffer.Resize(0);
 					return false;
 				}
 
-				_buffer.insert(_buffer.end(), tempBuffer.begin(), tempBuffer.end());
+				_buffer.Append(tempBuffer);
 				
 				if (i < m_values.size() - 1)
 				{
-					_buffer.push_back(',');
-					_buffer.push_back(static_cast<CharT>(JSONWhitespace::SPACE));
+					_buffer.Append(',');
+					_buffer.Append(static_cast<CharT>(JSONWhitespace::SPACE));
 				}
 			}
 
-			_buffer.push_back(']');
+			_buffer.Append(']');
 
 			return true;
 		}

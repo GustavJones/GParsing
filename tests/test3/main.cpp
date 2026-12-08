@@ -18,13 +18,11 @@ int main(int argc, char *argv[]) {
   //  "<br arg = \"Value\"/>\n</ body>\n< / html > ";
   
   GParsing::HTMLDocument<char> doc;
-  doc.Parse(buffer.c_str(), buffer.length());
+  doc.Parse(buffer);
 
   auto root = doc.GetRootElement();
 
   const std::string indentCharacters = "  ";
-  std::cout << doc.Serialize(indentCharacters.c_str(), indentCharacters.length()).data() << std::endl;
-
-  std::cin.get();
+  std::cout << doc.Serialize(indentCharacters) << std::endl;
   return 0;
 }

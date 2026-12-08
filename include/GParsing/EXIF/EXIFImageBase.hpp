@@ -1,4 +1,5 @@
 #pragma once
+#include "GParsing/Core/Strings.hpp"
 #include "GParsing/EXIF/EXIFTag.hpp"
 #include <vector>
 
@@ -9,7 +10,7 @@ namespace GParsing {
 	public:
 		std::vector<GParsing::EXIFTag<ByteT>> tags;
 
-		virtual bool Parse(const std::vector<unsigned char>& _imageBuffer) = 0;
+		virtual bool Parse(const GParsing::String<ByteT>& _imageBuffer) = 0;
 
 		void AppendTag(const GParsing::EXIFTag<ByteT>& _tag) {
 			bool duplicate = false;
