@@ -2,8 +2,14 @@ cmake_minimum_required(VERSION 3.15)
 project(GParsing-Tests)
 
 message(STATUS "BUILDING TESTS")
-add_subdirectory(test1)
-add_subdirectory(test2)
-add_subdirectory(test3)
-add_subdirectory(test4)
-add_subdirectory(test5)
+file(GLOB_RECURSE TEST_SOURCES_LIST "**/*.cpp")
+
+foreach(TEST_SOURCE ${TEST_SOURCES_LIST})
+	cmake_path(RELATIVE_PATH TEST_SOURCE BASE_DIRECTORY
+		${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE TEST_RELATIVE)
+	cmake_path(REMOVE_EXTENSION TEST_RELATIVE OUTPUT_VARIABLE TEST_RELATIVE_NAME)
+	string(REPLACE "/" "-" TEST_TARGET ${TEST_RELATIVE_NAME})
+
+	add_executable(${TEST_TARGET} ${TEST_SOURCE})
+	target_link_libraries(${TEST_TARGET} PRIVATE GParsing)
+endforeach()
